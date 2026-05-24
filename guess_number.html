@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>數字猜猜看</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    color: #e0e0e0;
+  }
+
+  .card {
+    background: rgba(255,255,255,0.05);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 24px;
+    padding: 40px;
+    width: 420px;
+    max-width: 95vw;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.4);
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.8rem;
+    margin-bottom: 8px;
+    background: linear-gradient(90deg, #a78bfa, #60a5fa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .subtitle {
+    text-align: center;
+    color: #888;
+    font-size: 0.85rem;
+    margin-bottom: 28px;
+  }
+
+  /* ── 難度選擇 ── */
+  #screen-difficulty .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .diff-btn {
+    background: rgba(255,255,255,0.07);
+    border: 2px solid transparent;
+    border-radius: 14px;
+    padding: 14px 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: #e0e0e0;
+    text-align: center;
+  }
+
+  .diff-btn:hover { background: rgba(255,255,255,0.13); }
+
+  .diff-btn.selected {
+    border-color: #a78bfa;
+    background: rgba(167,139,250,0.15);
+  }
+
+  .diff-btn .name { font-size: 1.1rem; font-weight: 700; }
+  .diff-btn .info { font-size: 0.75rem; color: #aaa; margin-top: 4px; }
+
+  /* ── 遊戲畫面 ── */
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+    padding: 12px 18px;
+    margin-bottom: 20px;
+    font-size: 0.88rem;
+  }
+
+  .stats span { color: #aaa; }
+  .stats strong { color: #e0e0e0; }
+
+  .progress-bar {
+    height: 6px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 99px;
+    margin-bottom: 22px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #a78bfa, #60a5fa);
+    border-radius: 99px;
+    transition: width 0.4s ease;
+  }
+
+  .range-label {
+    text-align: center;
+    color: #aaa;
+    font-size: 0.85rem;
+    margin-bottom: 14px;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  input[type=number] {
+    flex: 1;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 1.1rem;
+    color: #fff;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type=number]:focus { border-color: #a78bfa; }
+  input[type=number]::-webkit-inner-spin-button { display: none; }
+
+  .btn {
+    background: linear-gradient(135deg, #a78bfa, #60a5fa);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 22px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { opacity: 0.88; }
+  .btn:active { transform: scale(0.97); }
+  .btn.secondary {
+    background: rgba(255,255,255,0.1);
+    font-weight: 400;
+  }
+
+  .message {
+    min-height: 56px;
+    text-align: center;
+    font-size: 1.05rem;
+    padding: 12px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    transition: all 0.3s;
+  }
+
+  .message.too-low  { background: rgba(251,191,36,0.12); color: #fbbf24; }
+  .message.too-high { background: rgba(248,113,113,0.12); color: #f87171; }
+  .message.correct  { background: rgba(52,211,153,0.12); color: #34d399; }
+  .message.fail     { background: rgba(248,113,113,0.12); color: #f87171; }
+  .message.info     { background: rgba(255,255,255,0.05); color: #aaa; }
+
+  .history {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 32px;
+    margin-bottom: 4px;
+  }
+
+  .history-tag {
+    font-size: 0.78rem;
+    padding: 3px 10px;
+    border-radius: 99px;
+    font-weight: 600;
+  }
+
+  .history-tag.low  { background: rgba(251,191,36,0.2); color: #fbbf24; }
+  .history-tag.high { background: rgba(248,113,113,0.2); color: #f87171; }
+
+  /* ── 結果畫面 ── */
+  #screen-result .big-score {
+    font-size: 3.5rem;
+    font-weight: 900;
+    text-align: center;
+    background: linear-gradient(90deg, #a78bfa, #60a5fa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin: 16px 0 4px;
+  }
+
+  #screen-result .verdict {
+    text-align: center;
+    font-size: 1.1rem;
+    color: #aaa;
+    margin-bottom: 24px;
+  }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .result-cell {
+    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+  }
+
+  .result-cell .val { font-size: 1.4rem; font-weight: 700; }
+  .result-cell .lbl { font-size: 0.75rem; color: #888; margin-top: 2px; }
+
+  .action-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  .action-row .btn { flex: 1; }
+
+  /* ── 總覽畫面 ── */
+  #screen-summary .total-score {
+    font-size: 4rem;
+    font-weight: 900;
+    text-align: center;
+    background: linear-gradient(90deg, #f59e0b, #ef4444);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin: 12px 0 4px;
+  }
+
+  .round-list {
+    background: rgba(255,255,255,0.04);
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .round-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size: 0.88rem;
+  }
+
+  .round-row:last-child { border-bottom: none; }
+  .round-row .score-badge {
+    background: linear-gradient(135deg, #a78bfa, #60a5fa);
+    color: #fff;
+    padding: 2px 10px;
+    border-radius: 99px;
+    font-weight: 700;
+    font-size: 0.82rem;
+  }
+
+  /* ── 煙火 ── */
+  .confetti-wrap {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- 難度選擇 -->
+  <div id="screen-difficulty">
+    <h1>數字猜猜看</h1>
+    <p class="subtitle">選擇難度，開始挑戰！</p>
+    <div class="grid" id="diff-grid"></div>
+    <button class="btn" style="width:100%" onclick="startGame()">開始遊戲</button>
+  </div>
+
+  <!-- 遊戲畫面 -->
+  <div id="screen-game" style="display:none">
+    <h1>數字猜猜看</h1>
+    <p class="subtitle" id="game-subtitle"></p>
+
+    <div class="stats">
+      <div><span>剩餘次數 </span><strong id="stat-remain"></strong></div>
+      <div><span>本局得分 </span><strong id="stat-score">—</strong></div>
+      <div><span>累計分數 </span><strong id="stat-total"></strong></div>
+    </div>
+
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+
+    <p class="range-label" id="range-label"></p>
+
+    <div class="input-row">
+      <input type="number" id="guess-input" placeholder="輸入數字…" autofocus>
+      <button class="btn" onclick="submitGuess()">猜！</button>
+    </div>
+
+    <div class="message info" id="message">試試你的手氣吧 🎲</div>
+
+    <div class="history" id="history"></div>
+  </div>
+
+  <!-- 單局結果 -->
+  <div id="screen-result" style="display:none">
+    <h1>數字猜猜看</h1>
+    <div class="big-score" id="result-score"></div>
+    <p class="verdict" id="result-verdict"></p>
+
+    <div class="result-grid">
+      <div class="result-cell">
+        <div class="val" id="r-answer"></div>
+        <div class="lbl">正確答案</div>
+      </div>
+      <div class="result-cell">
+        <div class="val" id="r-tries"></div>
+        <div class="lbl">猜測次數</div>
+      </div>
+      <div class="result-cell">
+        <div class="val" id="r-time"></div>
+        <div class="lbl">耗時（秒）</div>
+      </div>
+      <div class="result-cell">
+        <div class="val" id="r-round"></div>
+        <div class="lbl">第幾局</div>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="btn secondary" onclick="showSummary()">結束遊戲</button>
+      <button class="btn" onclick="nextRound()">再來一局 ▶</button>
+    </div>
+  </div>
+
+  <!-- 總覽 -->
+  <div id="screen-summary" style="display:none">
+    <h1>遊戲結束</h1>
+    <p class="subtitle" id="summary-grade"></p>
+    <div class="total-score" id="summary-total"></div>
+    <p class="subtitle" style="margin-bottom:20px">累計總分</p>
+    <div class="round-list" id="round-list"></div>
+    <button class="btn" style="width:100%" onclick="resetGame()">重新開始</button>
+  </div>
+
+</div>
+
+<div class="confetti-wrap" id="confetti-wrap"></div>
+
+<script>
+const LEVELS = [
+  { name: "簡單", low: 1, high: 50,  maxTries: 15, color: "#34d399" },
+  { name: "普通", low: 1, high: 100, maxTries: 10, color: "#60a5fa" },
+  { name: "困難", low: 1, high: 200, maxTries: 8,  color: "#f59e0b" },
+  { name: "地獄", low: 1, high: 500, maxTries: 6,  color: "#f87171" },
+];
+
+let selectedLevel = 1;
+let answer, tries, maxTries, startTime, roundNum, totalScore, history, roundLog;
+
+// ── 初始化難度按鈕 ──
+const grid = document.getElementById("diff-grid");
+LEVELS.forEach((lv, i) => {
+  const btn = document.createElement("div");
+  btn.className = "diff-btn" + (i === selectedLevel ? " selected" : "");
+  btn.innerHTML = `<div class="name" style="color:${lv.color}">${lv.name}</div>
+    <div class="info">${lv.low}～${lv.high}</div>
+    <div class="info">最多 ${lv.maxTries} 次</div>`;
+  btn.onclick = () => {
+    document.querySelectorAll(".diff-btn").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+    selectedLevel = i;
+  };
+  grid.appendChild(btn);
+});
+
+function show(id) {
+  ["screen-difficulty","screen-game","screen-result","screen-summary"]
+    .forEach(s => document.getElementById(s).style.display = s === id ? "" : "none");
+}
+
+function startGame() {
+  roundNum = 0; totalScore = 0; roundLog = [];
+  nextRound();
+}
+
+function nextRound() {
+  const lv = LEVELS[selectedLevel];
+  answer   = Math.floor(Math.random() * (lv.high - lv.low + 1)) + lv.low;
+  maxTries = lv.maxTries;
+  tries    = 0;
+  history  = [];
+  startTime = Date.now();
+  roundNum++;
+
+  document.getElementById("game-subtitle").textContent = `第 ${roundNum} 局 — ${lv.name}`;
+  document.getElementById("range-label").textContent   = `猜一個 ${lv.low} 到 ${lv.high} 之間的整數`;
+  updateStats();
+  setMessage("試試你的手氣吧 🎲", "info");
+  document.getElementById("history").innerHTML = "";
+  document.getElementById("guess-input").value = "";
+  document.getElementById("guess-input").focus();
+  show("screen-game");
+}
+
+function updateStats() {
+  const remain = maxTries - tries;
+  document.getElementById("stat-remain").textContent = remain;
+  document.getElementById("stat-total").textContent  = totalScore;
+  document.getElementById("stat-score").textContent  = "—";
+  const pct = (remain / maxTries) * 100;
+  document.getElementById("progress-fill").style.width = pct + "%";
+}
+
+function setMessage(text, type) {
+  const el = document.getElementById("message");
+  el.className = "message " + type;
+  el.textContent = text;
+}
+
+function getHint(diff) {
+  if (diff <= 3)  return "🔥 超近了！";
+  if (diff <= 10) return "🌡️ 很近！";
+  if (diff <= 25) return "🌊 有點近";
+  return "🧊 差很遠";
+}
+
+function submitGuess() {
+  const lv = LEVELS[selectedLevel];
+  const raw = document.getElementById("guess-input").value.trim();
+  const g   = parseInt(raw, 10);
+
+  if (isNaN(g) || g < lv.low || g > lv.high) {
+    setMessage(`請輸入 ${lv.low}～${lv.high} 之間的整數！`, "info");
+    return;
+  }
+
+  tries++;
+  document.getElementById("guess-input").value = "";
+  document.getElementById("guess-input").focus();
+
+  const diff = Math.abs(g - answer);
+  const hint = getHint(diff);
+
+  if (g === answer) {
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    const score   = Math.max(50, (maxTries - tries + 1) * 30 - Math.floor(elapsed));
+    totalScore   += score;
+    roundLog.push({ round: roundNum, level: lv.name, tries, elapsed, score, win: true });
+    document.getElementById("stat-score").textContent = score;
+    addHistory(g, "correct");
+    showResult(true, score, tries, elapsed);
+    spawnConfetti();
+    return;
+  }
+
+  const dir = g < answer ? "too-low" : "too-high";
+  const dirText = g < answer ? "太小了" : "太大了";
+  setMessage(`${dirText}！${hint}`, dir);
+  addHistory(g, g < answer ? "low" : "high");
+  updateStats();
+
+  if (tries >= maxTries) {
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    roundLog.push({ round: roundNum, level: lv.name, tries, elapsed, score: 0, win: false });
+    showResult(false, 0, tries, elapsed);
+  }
+}
+
+function addHistory(g, cls) {
+  const tag = document.createElement("span");
+  tag.className = "history-tag " + (cls === "correct" ? "low" : cls);
+  tag.textContent = g;
+  document.getElementById("history").appendChild(tag);
+}
+
+function showResult(win, score, triesCount, elapsed) {
+  const lv = LEVELS[selectedLevel];
+  document.getElementById("result-score").textContent = win ? `+${score}` : "0";
+  document.getElementById("result-verdict").textContent = win
+    ? `太棒了！用了 ${triesCount} 次猜到答案 🎉`
+    : `差一點！答案是 ${answer}，下次加油！`;
+  document.getElementById("r-answer").textContent = answer;
+  document.getElementById("r-tries").textContent  = triesCount;
+  document.getElementById("r-time").textContent   = elapsed;
+  document.getElementById("r-round").textContent  = `第 ${roundNum} 局`;
+  show("screen-result");
+}
+
+function showSummary() {
+  const total = totalScore;
+  document.getElementById("summary-total").textContent = total;
+
+  let grade;
+  if (total >= 400) grade = "猜數字大師 👑";
+  else if (total >= 200) grade = "還不錯嘛！💪";
+  else grade = "繼續加油！🌱";
+  document.getElementById("summary-grade").textContent = grade;
+
+  const list = document.getElementById("round-list");
+  list.innerHTML = "";
+  roundLog.forEach(r => {
+    const row = document.createElement("div");
+    row.className = "round-row";
+    row.innerHTML = `
+      <span>第 ${r.round} 局 <span style="color:#888">(${r.level})</span></span>
+      <span style="color:#aaa">${r.tries} 次 / ${r.elapsed}s</span>
+      <span class="score-badge">${r.score}</span>`;
+    list.appendChild(row);
+  });
+
+  show("screen-summary");
+}
+
+function resetGame() {
+  selectedLevel = 1;
+  document.querySelectorAll(".diff-btn").forEach((b, i) => {
+    b.classList.toggle("selected", i === selectedLevel);
+  });
+  show("screen-difficulty");
+}
+
+// Enter 鍵送出
+document.getElementById("guess-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") submitGuess();
+});
+
+// 煙火
+function spawnConfetti() {
+  const wrap = document.getElementById("confetti-wrap");
+  const colors = ["#a78bfa","#60a5fa","#34d399","#f59e0b","#f87171","#fff"];
+  for (let i = 0; i < 80; i++) {
+    const el = document.createElement("div");
+    const size = Math.random() * 10 + 5;
+    el.style.cssText = `
+      position:absolute;
+      left:${Math.random()*100}vw;
+      top:-20px;
+      width:${size}px;
+      height:${size}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      border-radius:${Math.random()>0.5?'50%':'3px'};
+      opacity:1;
+      animation:fall ${Math.random()*2+1.5}s ${Math.random()*0.8}s ease-in forwards;
+    `;
+    wrap.appendChild(el);
+    el.addEventListener("animationend", () => el.remove());
+  }
+}
+</script>
+</body>
+</html>
